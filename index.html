@@ -8,8 +8,8 @@
 <meta name="description" content="EDITH, l'IA de révision du CP aux études sup, pensée pour les élèves dys. Un projet de Waël.">
 <meta name="theme-color" content="#04070e">
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" type="image/png" sizes="32x32" href="icons/favicon-32.png">
-<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<link rel="icon" type="image/png" sizes="32x32" href="favicon-32.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
@@ -486,11 +486,20 @@ body.dys { font-family: "OpenDyslexic", Lexend, system-ui, sans-serif; line-heig
   <section><h2>Difficulté</h2><div class="chips" id="diffs"></div></section>
   <section><h2>Nombre de questions</h2><div class="chips" id="nbs"></div><p class="note" id="nbNote"></p></section>
   <section><h2>Avant les questions</h2><div class="chips"><button class="chip" id="cours" aria-pressed="false">Expliquer la leçon d'abord</button></div></section>
-  <section><h2>Ta leçon <span class="meta">(si tu veux)</span></h2>
-    <div class="row"><input class="field" id="theme" maxlength="120" placeholder="Par exemple : les fractions, la Révolution française…" autocomplete="off">
-    <button class="btn" id="mic" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Dire ma leçon</span></button></div>
-    <div class="row" style="margin-top:10px"><button class="btn" id="scanBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><span>Scanner ma leçon (photo)</span></button><input type="file" id="scanIn" accept="image/*" capture="environment" hidden></div>
+  <section><h2>Ta leçon <span class="meta">(obligatoire)</span></h2>
+    <div class="row">
+      <input class="field" id="theme" maxlength="120" required placeholder="Par exemple : les fractions, la Révolution française…" autocomplete="off">
+      <button class="btn" id="mic" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg><span>Dire ma leçon</span></button>
+    </div>
+    <div class="row" style="margin-top:10px">
+      <button class="btn" id="scanBtn" hidden><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8V5h3M20 8V5h-3M4 16v3h3M20 16v3h-3"/><rect x="8" y="8" width="8" height="8" rx="1"/></svg><span>Scanner ma leçon (photo)</span></button>
+      <input type="file" id="scanIn" accept="image/*" capture="environment" hidden>
+    </div>
     <div class="scanbox" id="scanbox" hidden></div>
+    <div class="actions" style="margin-top:12px">
+      <button class="btn" id="lessonPathBtn" type="button">📖 Créer ma leçon &amp; mon parcours avec Edi</button>
+    </div>
+    <div id="lessonPathBox" class="box" hidden style="margin-top:12px;line-height:1.7"></div>
   </section>
   <button class="go" id="go">C'est parti !</button>
   <p class="note" id="aiNote">Pas de chrono, pas de note : on prend son temps.</p>
@@ -985,6 +994,11 @@ function renderEvalEnd(){
     bilanBox,
     h('h2',{style:'margin-top:26px'},'La correction détaillée'),
     h('ol',{cls:'corrs'},corr)));
+   const evalPct = Math.round((tot / n) * 100);
+  const evalTopic = S.activeLessonTopic || S.theme || S.matiere;
+  getMontessoriBlock(evalPct, evalTopic).then(el => {
+    if (el && $('#play .card')) $('#play .card').append(el);
+  });
   say(note>=16?'Mention très bien ! Je suis super fier de toi !':note>=10?'Éval réussie ! Regarde la correction pour progresser encore.':'Ce n\'est pas grave : la correction est là pour apprendre. On va y arriver ensemble !',note>=10?'cheer':'think');
 }
 
@@ -1439,8 +1453,29 @@ function show(id){for(const k of ['#setup','#loading','#play','#badges','#shield
 
 $('#go').onclick=()=>{S.seen=[];start()};
 async function start(){
-  S.t0=Date.now();S.theme=$('#theme').value.trim();if(secretHit(S.theme)){const t=S.theme;$('#theme').value='';S.theme='';openSecret(t);return}
-  {const w=perso(S.theme);if(w){$('#theme').value='';S.theme='';show('#setup');say(blocked(w),'think');return}}S.coursData=null;if(S.type==='eval'){startEval();return}show('#loading');let items=[],why='';
+  S.t0 = Date.now();
+  S.theme = $('#theme').value.trim();
+
+  if (secretHit(S.theme)) {
+    const t = S.theme; $('#theme').value = ''; S.theme = ''; openSecret(t); return;
+  }
+  {
+    const w = perso(S.theme);
+    if (w) { $('#theme').value = ''; S.theme = ''; show('#setup'); say(blocked(w), 'think'); return; }
+  }
+
+  // Thème obligatoire pour que Edi crée une leçon & un parcours ciblé
+  if (!S.theme && !S.scan) {
+    $('#theme').focus();
+    $('#theme').scrollIntoView({ behavior: 'smooth', block: 'center' });
+    say('Indique d’abord le thème de ton cours (ou scanne-le) pour que je prépare ta leçon et ton parcours !', 'think');
+    return;
+  }
+
+  S.coursData = null;
+  if (S.type === 'eval') { startEval(); return; }
+  show('#loading');
+  let items = [], why = '';
   if(SAMPLE){try{const r=await SAMPLE.json(prompt(),{modelTier:'default',...scanOpts()});items=clean(r);S.lecon=r&&str(r.lecon);S.coursData=S.cours&&r?cleanCours(r.cours):null}catch(e){why=e&&e.code==='rate_limited'?'L\'assistant est très demandé, réessaie dans une minute.':(e&&e.code==='not_granted'?'L\'assistant IA n\'a pas été autorisé.':'L\'assistant n\'a pas répondu.')}}
   S.ai=items.length>0;
   if(!S.ai){items=JSON.parse(JSON.stringify(FALLBACK[S.type]));S.lecon='Exercices d\'exemple';S.why=why||(SAMPLE?'L\'assistant a eu un souci.':'')}
@@ -1581,9 +1616,16 @@ function renderEnd(){
   const st=PROG.s;{const t=T();if(!below()&&!t.done.includes(S.matiere))t.done.push(S.matiere)}{const _m=sessionMinutes(S.t0);subjAdd(S.matiere,0,0,_m);addMinutes(_m)}checkMissions();if(!below()){st.sessions++;if(!st.subjects.includes(S.matiere))st.subjects.push(S.matiere);if(JEUX.some(j=>j.id===S.type)&&!st.games.includes(S.type))st.games.push(S.type);if(f===n&&S.type!=='memo')st.perfect++;if(S.diff==='Difficile')st.hard++;if(S.matiere==='Cybersécurité / Internet')st.cyber++;if(S.jeu)st.vg++;}
   const bonus=S.diff==='Difficile'?40:S.diff==='Moyen'?20:10;award(bonus,'série terminée');
   $('#play').replaceChildren(h('div',{cls:'center card'},BUD,starsEl(S.type==='memo'?(S.tries<=S.items[0].paires.length*1.5?3:S.tries<=S.items[0].paires.length*2.2?2:1):(f/n>=.9?3:f/n>=.6?2:1)),h('p',{cls:'spts big2'},below()?'Révision des bases':'+'+((S.sessPts||0)+(S.diff==='Difficile'?40:S.diff==='Moyen'?20:10))+' points'),h('h2',{},'Tu as terminé !'),h('p',{},msg),h('p',{cls:'meta'},`Bonus de fin de série : +${bonus} points · total ${PROG.points} points · niveau ${level()}`),
-    h('div',{cls:'actions',style:'justify-content:center'},
+      h('div',{cls:'actions',style:'justify-content:center'},
       h('button',{cls:'btn main',on:{click:()=>wasReview?(PROG.err.length?startReview():(show('#setup'),renderSetup())):start()}},wasReview?(PROG.err.length?`Encore mes erreurs (${PROG.err.length})`:'Plus d\'erreurs : retour'):JEUX.some(j=>j.id===S.type)?'Rejouer':`Encore ${S.nb} exercices`),
       h('button',{cls:'btn',on:{click:()=>{show('#setup');renderSetup()}}},'Changer de leçon'))));
+   const pct = n ? Math.round((f / n) * 100) : 0;
+  const topicForMontessori = S.activeLessonTopic || S.theme || S.lecon;
+  if (topicForMontessori && !wasReview) {
+    getMontessoriBlock(pct, topicForMontessori).then(el => {
+      if (el && $('#play .card')) $('#play .card').append(el);
+    });
+  }
   setTimeout(()=>{confetti();sfx('win')},200);
   say(f===n&&S.type!=='memo'?'Sans faute ! Je suis super fier de toi !':pick(['Série terminée ! Je suis fier de toi.','Bravo, tu as tout fini ! On en refait une ?','Mission accomplie, champion !']),'cheer');
   if(S.auto)speak('Tu as terminé ! '+msg);
@@ -1740,9 +1782,100 @@ function renderDefiConsigne() {
 }
 
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+   /* ================= Leçon & Parcours Montessori ================= */
+const lessonPathBtn = $('#lessonPathBtn');
+const lessonPathBox = $('#lessonPathBox');
+
+if (lessonPathBtn && lessonPathBox) {
+  lessonPathBtn.addEventListener('click', async () => {
+    const topic = $('#theme').value.trim();
+    if (!topic) {
+      $('#theme').focus();
+      say('Écris d’abord le thème de ton cours pour qu’Edi crée ta leçon et ton parcours.', 'think');
+      return;
+    }
+    const p = prof();
+    const memoryProfile = p && p.memoire && MEMORY_TEST.profils[p.memoire]
+      ? MEMORY_TEST.profils[p.memoire].nom
+      : 'mixte';
+
+    lessonPathBox.hidden = false;
+    lessonPathBox.innerHTML = '<p>Edi prépare ta leçon sur mesure et ton parcours de révision…</p>';
+    lessonPathBtn.disabled = true;
+
+    try {
+      const data = await EdithAI.generateLessonAndPath({
+        level: S.niveau,
+        subject: S.matiere,
+        topic,
+        memoryProfile
+      });
+      S.activeLessonTopic = topic;
+
+      lessonPathBox.replaceChildren(
+        h('h3', { style: 'margin:0 0 8px' }, data.title || topic),
+        h('p', {}, h('b', {}, 'L’essentiel : '), data.summary || ''),
+        h('p', { style: 'margin-bottom:4px' }, h('b', {}, 'Notions clés :')),
+        h('ul', { style: 'margin-top:0' }, (data.keyPoints || []).map(k => h('li', {}, k))),
+        data.analogy ? h('p', {}, h('b', {}, 'Image pour retenir : '), data.analogy) : null,
+        data.example ? h('p', {}, h('b', {}, 'Exemple étape par étape : '), data.example) : null,
+        data.trap ? h('p', { style: 'color:var(--hl)' }, h('b', {}, 'Piège à éviter : '), data.trap) : null,
+        h('h4', { style: 'margin:14px 0 6px' }, 'Ton parcours de révision'),
+        h('ol', { style: 'margin-top:0' }, (data.revisionPath || []).map(s =>
+          h('li', {}, h('b', {}, s.label + ' : '), s.goal)
+        )),
+        data.deepDiveTopic ? h('p', { cls: 'note' }, `Objectif Montessori : si tu dépasses 90 %, Edi te proposera d’explorer « ${data.deepDiveTopic} ».`) : null
+      );
+      say(`Ta leçon sur « ${topic} » est prête ! Lance ensuite les exercices pour valider le parcours.`, 'cheer');
+    } catch (e) {
+      lessonPathBox.textContent = 'Impossible de générer la leçon pour le moment. Réessaie dans quelques secondes.';
+    } finally {
+      lessonPathBtn.disabled = false;
+    }
+  });
 }
-</script>
+
+async function getMontessoriBlock(score, topic) {
+  if (!topic || !SAMPLE) return null;
+  const box = h('div', { cls: 'box tip', style: 'text-align:left;margin-top:18px' }, 'Edi analyse ton score pour adapter la suite…');
+  try {
+    const reco = await EdithAI.generateMontessoriNextStep({
+      level: S.niveau,
+      subject: S.matiere,
+      topic,
+      score,
+      weakPoints: score >= 90 ? [] : [topic]
+    });
+    const badge = reco.mode === 'approfondissement'
+      ? '🌟 Maîtrise > 90 % — Pour aller plus loin (Montessori)'
+      : '🤝 On consolide ensemble — Parcours d’accompagnement';
+
+    box.replaceChildren(
+      h('b', {}, badge),
+      h('p', { style: 'margin:6px 0' }, reco.message || ''),
+      h('p', { style: 'margin:6px 0' }, h('b', {}, 'Prochaine notion recommandée : '), reco.nextTopic || ''),
+      h('ul', { style: 'margin:4px 0 0' }, (reco.steps || []).map(s => h('li', {}, s))),
+      reco.nextTopic ? h('button', {
+        cls: 'btn main',
+        style: 'margin-top:10px',
+        on: {
+          click: () => {
+            $('#theme').value = reco.nextTopic;
+            S.activeLessonTopic = reco.nextTopic;
+            show('#setup');
+            renderSetup();
+            if (lessonPathBtn) lessonPathBtn.click();
+          }
+        }
+      }, `Explorer « ${reco.nextTopic} » →`) : null
+    );
+  } catch (e) {
+    box.remove();
+    return null;
+  }
+  return box;
 }
+   }
 </script>
 </body>
 </html>
