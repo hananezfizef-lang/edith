@@ -510,12 +510,47 @@ body.dys { font-family: "OpenDyslexic", Lexend, system-ui, sans-serif; line-heig
 <div id="stats" hidden></div>
 <div id="focus" hidden></div>
 <div id="notifs" hidden></div>
+<div id="coaching" hidden></div>
 
 </div></main>
 <footer class="foot"><span>EDITH © 2026 Waël · tous droits réservés</span><button class="linkish" id="codeBtn">&lt;/&gt; Accéder au fichier du code</button></footer>
 <div id="toast" class="toast" role="status" aria-live="polite"></div>
 
 <script>
+{
+<script type="module">
+import { EdithAI } from './src/ai/client.js';
+import { updateSRS, dueCards, checkStreakWithFreeze } from './src/core/srs.js';
+import { createDictation } from './src/core/voice.js';
+import { COACHING_FICHES, MEMORY_TEST } from './src/data/coaching.js';
+
+window.EDITH_V12 = { EdithAI, updateSRS, dueCards, checkStreakWithFreeze, createDictation };
+
+// Bouton Police OpenDyslexic
+const dysBtn = document.getElementById('dysBtn');
+if (dysBtn) {
+  const savedDys = localStorage.getItem('edith-dys') === '1';
+  document.body.classList.toggle('dys', savedDys);
+  dysBtn.setAttribute('aria-pressed', String(savedDys));
+  dysBtn.addEventListener('click', () => {
+    const on = document.body.classList.toggle('dys');
+    dysBtn.setAttribute('aria-pressed', String(on));
+    localStorage.setItem('edith-dys', on ? '1' : '0');
+  });
+}
+
+// Repli automatique hors Claude.ai (utilise ton Worker + dictée native)
+if (!window.claude || !window.claude.use) {
+  const nativeDic = createDictation('fr-FR');
+  window.claude = {
+    use: async (name) => {
+      if (name === 'sample') return EdithAI;
+      if (name === 'dictation') return nativeDic;
+      return null;
+    }
+  };
+}
+
 {
 const $=s=>document.querySelector(s);
 function h(t,a={},...kids){const e=document.createElement(t);for(const[k,v]of Object.entries(a)){if(k==='on')for(const[ev,f]of Object.entries(v))e.addEventListener(ev,f);else if(k==='cls')e.className=v;else if(k==='html')e.innerHTML=v;else e.setAttribute(k,v)}for(const c of kids.flat()){if(c==null||c===false)continue;e.append(c.nodeType?c:document.createTextNode(String(c)))}return e}
@@ -710,7 +745,7 @@ EDI.onclick=()=>{const t=Date.now();taps=taps.filter(x=>t-x<2500);taps.push(t);i
 let CUR='',asking=null;
 function say(t,m){BUB.textContent=t;EDI.dataset.mood=m||'norm';EDI.classList.remove('hop');void EDI.offsetWidth;EDI.classList.add('hop')}
 function place(parent,ref){ref?ref.after(BUD):parent.prepend(BUD)}
-const ediPrompt=q=>`Tu es Edi, l'assistant de l'appli de révision EDITH, et aussi un coach scolaire professionnel et bienveillant : méthodes de travail, organisation, motivation, confiance en soi, gestion du stress avant un contrôle. Tu parles à un élève de ${S.niveau} qui révise : ${S.matiere}.${prof()?` Il s'appelle ${fence(prof().name)}${prof().obj?', son objectif : '+prof().obj.toLowerCase():''}${prof().faibles.length?', il veut renforcer : '+prof().faibles.join(', '):''}.`:''} Il peut avoir une dyspraxie ou un autre trouble dys.
+const ediPrompt=q=>`Tu es Edi, l'assistant de l'appli de révision EDITH, et aussi un coach scolaire professionnel et bienveillant : méthodes de travail, organisation, motivation, confiance en soi, gestion du stress avant un contrôle. Tu parles à un élève de ${S.niveau} qui révise : ${S.matiere}.${prof()?` Il s'appelle ${fence(prof().name)}${prof().obj?', son objectif : '+prof().obj.toLowerCase():''}${prof().faibles.length?', il veut renforcer : '+prof().faibles.join(', '):''}.`:''} Il peut avoir une dyspraxie ou un autre trouble dys.${prof()&&prof().memoire&&MEMORY_TEST.profils[prof().memoire]?` Son profil de mémoire : ${MEMORY_TEST.profils[prof().memoire].nom}. Adapte tes conseils en conséquence.`:''}
 Réponds en français, en 1 à 3 phrases courtes, avec des mots simples, sur un ton joyeux et encourageant. Pas de liste, pas de mise en forme.
 ${CUR?`Ce qui est à l'écran : ${CUR}
 Aide l'élève à comprendre (explique la notion, donne une piste ou un exemple proche), mais ne donne JAMAIS directement la réponse d'un exercice.`:''}
@@ -774,7 +809,7 @@ function renderShield(){
       h('button',{cls:'btn main',on:{click:()=>{S.matiere='Cybersécurité / Internet';save();show('#setup');renderSetup();say('Bonne idée ! Révise la cybersécurité pour gagner le badge Cyber-héros.','happy')}}},'Réviser la cybersécurité →'))));
 }
 
-const cur=()=>['#signup','#setup','#play','#badges','#shield','#shop','#plan','#stats','#focus','#notifs','#profile'].find(k=>!$(k).hidden)||'#setup';
+const cur=()=>['#signup','#setup','#play','#badges','#shield','#shop','#plan','#stats','#focus','#notifs','#profile','#coaching'].find(k=>!$(k).hidden)||'#setup';
 /* ---- Maturité ---- */
 const band=()=>{const i=NIVEAUX.indexOf(S.niveau);return i<3?0:i<6?1:i<9?2:i<12?3:4};
 const MATURE=['Maturité : enfant de 6 à 8 ans. Ton très doux et joyeux, phrases de 8 mots maximum, mots très simples, univers d\'enfant (animaux, jouets, goûter).',
@@ -1123,7 +1158,8 @@ function renderBrief(){
       h('button',{cls:'mod',on:{click:()=>openView('#plan',renderPlan)}},h('b',{},'Mon plan'),h('small',{},'Programme de la semaine')),
       h('button',{cls:'mod',on:{click:()=>openView('#stats',renderStats)}},h('b',{},'Analyse'),h('small',{},'Mes forces et mes faiblesses')),
       h('button',{cls:'mod',on:{click:()=>openView('#focus',renderFocus)}},h('b',{},'Mode focus'),h('small',{},'Minuteur de concentration')),
-      h('button',{cls:'mod',on:{click:()=>openView('#notifs',renderNotifs)}},h('b',{},'Rappels'),h('small',{},'Notifications et agenda'))));
+      h('button',{cls:'mod',on:{click:()=>openView('#notifs',renderNotifs)}},h('b',{},'Rappels'),h('small',{},'Notifications et agenda')),
+      h('button',{cls:'mod',on:{click:()=>openView('#coaching',renderCoaching)}},h('b',{},'Coaching'),h('small',{},'8 fiches méthode & test mémoire'))));
 }
 function openView(id,fn){backTo=cur();fn();show(id)}
 /* ---- plan de la semaine ---- */
@@ -1401,7 +1437,7 @@ function clean(r){
   }
   return out.slice(0,COUNT[S.type]);
 }
-function show(id){for(const k of ['#setup','#loading','#play','#badges','#shield','#nocode','#secret','#shop','#boot','#signup','#profile','#plan','#stats','#focus','#notifs'])$(k).hidden=k!==id;window.scrollTo({top:0})}
+function show(id){for(const k of ['#setup','#loading','#play','#badges','#shield','#nocode','#secret','#shop','#boot','#signup','#profile','#plan','#stats','#focus','#notifs','#coaching'])$(k).hidden=k!==id;window.scrollTo({top:0})}
 
 $('#go').onclick=()=>{S.seen=[];start()};
 async function start(){
@@ -1555,7 +1591,159 @@ function renderEnd(){
   if(S.auto)speak('Tu as terminé ! '+msg);
 }
 applyEq();applyPrefs();renderSetup();renderPts();$('#hcore').innerHTML=CORE;$('#bcore').innerHTML=CORE;
+/* ================= Module Coaching v12 ================= */
+function renderCoaching() {
+  const p = prof();
+  const mem = p && p.memoire ? MEMORY_TEST.profils[p.memoire] : null;
+  const box = $('#coaching');
+  const cards = COACHING_FICHES.map(f =>
+    h('button', {
+      cls: 'mod',
+      style: 'min-height:92px',
+      on: { click: () => renderFiche(f) }
+    },
+      h('small', { cls: 'hud' }, `Fiche ${f.num} · ${f.cat}`),
+      h('b', {}, f.titre),
+      h('small', {}, f.resume)
+    )
+  );
+  box.replaceChildren(
+    h('div', { cls: 'card' },
+      h('div', { cls: 'bar' },
+        h('button', { cls: 'btn', on: { click: () => show('#setup') } }, '← Retour'),
+        h('div', { cls: 'meta' }, 'Méthodes de travail')
+      ),
+      h('h2', { cls: 'big' }, 'Ton espace Coaching'),
+      h('p', { cls: 'meta' }, '8 fiches pratiques pour apprendre plus facilement, t’organiser et réussir tes contrôles.'),
+      mem
+        ? h('div', { cls: 'box tip', style: 'margin:16px 0' },
+            h('b', {}, `Ton profil : ${mem.nom}`),
+            h('p', { style: 'margin:4px 0' }, mem.conseils),
+            h('button', { cls: 'linkish', on: { click: renderMemTest } }, 'Refaire le test de mémoire')
+          )
+        : h('button', {
+            cls: 'go',
+            style: 'margin:16px 0;min-height:60px;font-size:1.15em',
+            on: { click: renderMemTest }
+          }, 'Faire le test : quel est ton type de mémoire ?'),
+      h('h2', { style: 'margin-top:20px' }, 'Les 8 fiches méthode'),
+      h('div', { cls: 'modules', style: 'grid-template-columns:repeat(auto-fill,minmax(220px,1fr))' }, cards)
+    )
+  );
+}
+
+function renderFiche(f) {
+  const txt = `${f.titre}. ` + f.etapes.map((e, i) => `${i + 1}. ${e.t} : ${e.p}`).join(' ');
+  const extra = f.id === 'apprendre'
+    ? h('button', { cls: 'btn main', on: { click: renderMemTest } }, 'Faire le test de mémoire →')
+    : f.id === 'consigne'
+      ? h('button', { cls: 'btn main', on: { click: renderDefiConsigne } }, 'Relever le défi de la consigne →')
+      : null;
+  $('#coaching').replaceChildren(
+    h('div', { cls: 'card lesson' },
+      h('div', { cls: 'bar' },
+        h('button', { cls: 'btn', on: { click: renderCoaching } }, '← Toutes les fiches'),
+        h('div', { cls: 'meta' }, `Fiche ${f.num} · ${f.cat}`)
+      ),
+      h('h2', { cls: 'big' }, f.titre),
+      h('p', { cls: 'meta' }, f.resume),
+      h('ol', { style: 'margin-top:18px' },
+        f.etapes.map(e => h('li', {}, h('div', {}, h('b', { style: 'display:block' }, e.t), e.p, e.ex ? h('div', { cls: 'box', style: 'margin-top:8px' }, e.ex) : null)))
+      ),
+      h('div', { cls: 'box tip' }, h('b', {}, 'Petit défi'), f.defi),
+      h('div', { cls: 'actions' },
+        h('button', { cls: 'btn', on: { click: () => speak(txt) } }, h('span', { html: ICON.speak }), 'Écouter la fiche'),
+        extra
+      )
+    )
+  );
+  if (S.auto) speak(txt);
+}
+
+function renderMemTest() {
+  const scores = { V: 0, A: 0, K: 0 };
+  let qi = 0;
+  const draw = () => {
+    const q = MEMORY_TEST.questions[qi];
+    $('#coaching').replaceChildren(
+      h('div', { cls: 'card' },
+        h('div', { cls: 'bar' },
+          h('button', { cls: 'btn', on: { click: renderCoaching } }, '← Retour'),
+          h('div', { cls: 'meta' }, `Question ${qi + 1} sur ${MEMORY_TEST.questions.length}`)
+        ),
+        h('h2', { cls: 'big' }, MEMORY_TEST.titre),
+        h('p', { cls: 'q' }, q.q),
+        h('div', { cls: 'answers', style: 'grid-template-columns:1fr' },
+          q.opts.map(o => h('button', {
+            cls: 'ans',
+            on: {
+              click: () => {
+                scores[o.k]++;
+                qi++;
+                if (qi < MEMORY_TEST.questions.length) draw();
+                else showMemResult(scores);
+              }
+            }
+          }, o.txt))
+        )
+      )
+    );
+  };
+  draw();
+}
+
+function showMemResult(scores) {
+  const best = Object.entries(scores).sort((a, b) => b[1] - a[1])[0][0];
+  const res = MEMORY_TEST.profils[best];
+  if (prof()) {
+    PROG.profile.memoire = best;
+    saveProg();
+  }
+  award(20, 'test de mémoire terminé');
+  $('#coaching').replaceChildren(
+    h('div', { cls: 'card center' },
+      h('div', { cls: 'edi big', 'data-mood': 'cheer', html: EDI_SVG }),
+      h('p', { cls: 'hud' }, 'Ton profil de mémoire'),
+      h('h2', { cls: 'big' }, res.nom),
+      h('p', {}, res.desc),
+      h('div', { cls: 'box tip', style: 'text-align:left;margin:18px 0' }, h('b', {}, 'Conseils d’EDITH pour toi'), res.conseils),
+      h('div', { cls: 'actions', style: 'justify-content:center' },
+        h('button', { cls: 'btn main', on: { click: renderCoaching } }, 'Retour au Coaching')
+      )
+    )
+  );
+  say(`Super ! Tu as une ${res.nom.toLowerCase()}. Je vais adapter mes conseils pour toi !`, 'cheer');
+}
+
+function renderDefiConsigne() {
+  const out = h('p', { cls: 'fb', 'aria-live': 'polite' });
+  $('#coaching').replaceChildren(
+    h('div', { cls: 'card' },
+      h('div', { cls: 'bar' },
+        h('button', { cls: 'btn', on: { click: renderCoaching } }, '← Retour'),
+        h('div', { cls: 'meta' }, 'Défi · Fiche 8')
+      ),
+      h('h2', { cls: 'big' }, 'Lis jusqu’au bout avant d’agir'),
+      h('ol', { cls: 'tips', style: 'margin:14px 0' }, [
+        'Lis attentivement toutes les consignes suivantes avant de commencer.',
+        'Prends une feuille imaginaire et écris ton prénom en haut à gauche.',
+        'En haut à droite, écris la date du jour.',
+        'Trace un rectangle ABCD au centre de la feuille.',
+        'Ne réalise que les consignes 2 et 3.'
+      ].map(t => h('li', {}, t))),
+      h('p', { cls: 'q' }, 'Que dois-tu réellement faire ?'),
+      h('div', { cls: 'answers' },
+        h('button', { cls: 'ans', on: { click: () => { out.className = 'fb no'; out.textContent = 'Raté ! Relis bien la dernière consigne…'; } } }, 'Toutes les consignes (1 à 5)'),
+        h('button', { cls: 'ans', on: { click: () => { out.className = 'fb ok'; out.textContent = 'Bravo ! Tu as lu jusqu’au bout : seules les consignes 2 et 3 comptent.'; award(30, 'défi consigne réussi'); } } }, 'Seulement les consignes 2 et 3')
+      ),
+      out
+    )
+  );
+}
+
 if('serviceWorker' in navigator&&location.protocol==='https:'&&!/claude/.test(location.hostname))navigator.serviceWorker.register('sw.js').catch(()=>{});
+}
+</script>
 }
 </script>
 </body>
