@@ -1,5 +1,5 @@
 // src/ai/client.js — Envoie les demandes d'EDITH vers ton serveur sécurisé
-export const EDITH_API_URL = 'https://edith-api.ton-pseudo.workers.dev'; // À remplacer à l'étape 10
+export const EDITH_API_URL = 'https://edith-api.hanane-zfizef.workers.dev/'; // À remplacer à l'étape 10
 
 async function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
