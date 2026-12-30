@@ -6,6 +6,7 @@ const FILES = [
   './manifest.webmanifest',
   './src/ai/client.js',
   './src/core/srs.js',
+  './src/data/coaching.js',
   './src/core/voice.js',
   './icons/icon-192.png',
   './icons/icon-512.png',
